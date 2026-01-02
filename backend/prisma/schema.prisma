@@ -1,0 +1,187 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User model - stores user account information
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String     // hashed
+  firstName String
+  lastName  String
+  profilePhoto String?
+  language  String     @default("en")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  deletedAt DateTime?
+
+  // Relations
+  trips     Trip[]
+  sharedTrips SharedTrip[]
+
+  @@index([email])
+  @@index([createdAt])
+}
+
+// Trip model - main trip document
+model Trip {
+  id          String      @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  coverImage  String?
+  startDate   DateTime
+  endDate     DateTime
+  budget      Float       @default(0)
+  currency    String      @default("USD")
+  isPublic    Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  // Relations
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stops       TripStop[]
+  activities  TripActivity[]
+  budgetItems BudgetItem[]
+  sharedTrips SharedTrip[]
+
+  @@index([userId])
+  @@index([startDate])
+  @@index([createdAt])
+}
+
+// City model - predefined cities with metadata
+model City {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  country   String
+  region    String?
+  costIndex Float      @default(50) // 1-100 scale
+  imageUrl  String?
+  latitude  Float?
+  longitude Float?
+  description String?
+  popularity Int      @default(0)
+  createdAt DateTime   @default(now())
+
+  // Relations
+  stops     TripStop[]
+  activities Activity[]
+
+  @@index([country])
+  @@index([popularity])
+}
+
+// TripStop model - a city within a trip with dates
+model TripStop {
+  id        String     @id @default(cuid())
+  tripId    String
+  cityId    String
+  arrivalDate DateTime
+  departureDate DateTime
+  order     Int        // for sorting multiple cities
+  notes     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  // Relations
+  trip      Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  city      City       @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  activities TripActivity[]
+
+  @@unique([tripId, cityId])
+  @@index([tripId])
+  @@index([cityId])
+}
+
+// Activity model - predefined activities with metadata
+model Activity {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  type        String     // "sightseeing", "food", "adventure", "culture", "shopping", "relaxation"
+  cityId      String
+  estimatedCost Float     @default(0)
+  duration    Int        // in minutes
+  imageUrl    String?
+  rating      Float?     @default(0)
+  createdAt   DateTime   @default(now())
+
+  // Relations
+  city        City       @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  tripActivities TripActivity[]
+
+  @@index([cityId])
+  @@index([type])
+}
+
+// TripActivity model - activity within a trip
+model TripActivity {
+  id          String     @id @default(cuid())
+  tripId      String
+  tripStopId  String
+  activityId  String
+  scheduledDate DateTime
+  startTime   DateTime?
+  endTime     DateTime?
+  cost        Float      @default(0)
+  notes       String?
+  order       Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  trip        Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  tripStop    TripStop   @relation(fields: [tripStopId], references: [id], onDelete: Cascade)
+  activity    Activity   @relation(fields: [activityId], references: [id], onDelete: Restrict)
+
+  @@index([tripId])
+  @@index([tripStopId])
+  @@index([activityId])
+  @@index([scheduledDate])
+}
+
+// BudgetItem model - track expenses
+model BudgetItem {
+  id          String     @id @default(cuid())
+  tripId      String
+  category    String     // "accommodation", "transport", "food", "activities", "other"
+  description String?
+  amount      Float
+  currency    String     @default("USD")
+  date        DateTime   @default(now())
+  createdAt   DateTime   @default(now())
+
+  // Relations
+  trip        Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@index([category])
+}
+
+// SharedTrip model - public shareable trips
+model SharedTrip {
+  id        String     @id @default(cuid())
+  tripId    String
+  userId    String
+  shareCode String     @unique
+  expiresAt DateTime?
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+
+  // Relations
+  trip      Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@index([shareCode])
+}

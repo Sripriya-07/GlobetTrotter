@@ -1,0 +1,15 @@
+.env
+.env.local
+.env.*.local
+node_modules/
+build/
+dist/
+.DS_Store
+*.log
+.idea/
+.vscode/
+*.swp
+.git/
+.next/
+out/
+coverage/
